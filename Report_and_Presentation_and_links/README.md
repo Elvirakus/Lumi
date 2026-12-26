@@ -5,4 +5,6 @@
 
 - **Lumi_report_EN.docx** — отчёт по проекту (на английском)
 - **Lumi_presentation.pdf** — презентация для защиты
-- - [Видео защиты](https://youtu.be/SWALCkrYxeQ?si=vRzzjCvOljTW5KDo)(https://youtu.be/GWOdCtc6fqw?si=-C1qpQL2JClheRNR)
+
+- [Видео защиты — часть 1](https://youtu.be/SWALCkrYxeQ?si=vRzzjCvOljTW5KDo)
+- [Видео защиты — часть 2](https://youtu.be/GWOdCtc6fqw?si=-C1qpQL2JClheRNR)
