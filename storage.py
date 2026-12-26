@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from pathlib import Path
@@ -62,7 +63,15 @@ class JsonStore(Store):
         fd, temp = tempfile.mkstemp(dir=self.folder, suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as file:
             json.dump(data, file, ensure_ascii=False, indent=1)
-        os.replace(temp, self._path(collection))
+        for attempt in range(10):
+            try:
+                os.replace(temp, self._path(collection))
+                return
+            except PermissionError:
+                if attempt == 9:
+                    os.remove(temp)
+                    raise
+                time.sleep(0.1)
 
     def get(self, collection, key, default=None):
         with self._lock:

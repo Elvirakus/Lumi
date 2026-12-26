@@ -1,11 +1,12 @@
 """Паттерн Proxy: заместители модели и шлюза, которые контролируют доступ."""
 import hashlib
+import re
 import threading
 import time
 from datetime import date
 
 from adapters import LLMProvider
-from core import AccessDenied, GatewayResult, LimitExceeded, LLMResponse, TraceStep
+from core import AccessDenied, GatewayResult, LimitExceeded, LLMResponse, ProviderError, TraceStep
 from filters import PromptRequest, build_chain
 from storage import Store
 
@@ -85,6 +86,17 @@ class DailyLimitProxy(ProviderProxy):
         return response
 
 
+REFUSAL = re.compile(
+    r"i['’]?m sorry|i am sorry|sorry, but|i can(?:no|'|’)t (?:help|assist|comply)|i['’]?m unable|i am unable"
+    r"|не могу (?:с этим )?помочь|извините, но я не могу",
+    re.IGNORECASE,
+)
+
+
+def is_refusal(text: str) -> bool:
+    return len(text) < 300 and bool(REFUSAL.search(text))
+
+
 class CachingProxy(ProviderProxy):
     collection = "cache"
 
@@ -107,10 +119,18 @@ class CachingProxy(ProviderProxy):
                 trace=[TraceStep("Proxy", "кэш: ответ найден, модель не вызывалась")],
             )
         response = self.inner.generate(prompt)
+        if is_refusal(response.text):
+            raise ProviderError(f"{self.title}: модель отказалась отвечать")
         if response.text.strip():
             self.store.put(self.collection, key, {"text": response.text, "saved_at": self._clock()})
         response.trace.insert(0, TraceStep("Proxy", "кэш: ответа нет, запрос идёт дальше"))
         return response
+
+
+PERSONAL_DATA_NOTE = (
+    "\n\n(Lumi скрыл персональные данные пометками в квадратных скобках. "
+    "Оставь эти пометки в ответе как поля для заполнения и не отказывайся отвечать из-за них.)"
+)
 
 
 class UserAccessProxy:
@@ -130,7 +150,8 @@ class UserAccessProxy:
         used, limit = self._users.usage(self.email)
         if not self._users.is_admin(self.email) and used >= limit:
             raise AccessDenied(f"Лимит на сегодня исчерпан: {used} из {limit} вопросов")
-        result = self._gateway.ask(checked.text, user=self.email)
+        text = checked.text + (PERSONAL_DATA_NOTE if checked.found else "")
+        result = self._gateway.ask(text, user=self.email)
         if not result.cached:
             used = self._users.add_usage(self.email)
         role = "администратор" if self._users.is_admin(self.email) else f"лимит {used}/{limit}"

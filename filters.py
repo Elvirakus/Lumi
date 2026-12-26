@@ -67,11 +67,15 @@ def iin_ok(digits: str) -> bool:
     return check != 10 and check == numbers[11]
 
 
+IIN_WORD = re.compile(r"(?:иин|iin|жсн)[\s:№#=-]*$", re.IGNORECASE)
+
+
 class PersonalDataFilter(PromptFilter):
     RULES = [
         ("карта", "[номер карты скрыт]", re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)"),
-         lambda d: 13 <= len(d) <= 19 and luhn_ok(d)),
-        ("ИИН", "[ИИН скрыт]", re.compile(r"(?<!\d)\d{12}(?!\d)"), iin_ok),
+         lambda d, before: 13 <= len(d) <= 19 and luhn_ok(d)),
+        ("ИИН", "[ИИН скрыт]", re.compile(r"(?<!\d)\d(?:[ -]?\d){11}(?!\d)"),
+         lambda d, before: iin_ok(d) or bool(IIN_WORD.search(before))),
         ("телефон", "[телефон скрыт]",
          re.compile(r"(?<![\d+])(?:\+7|8)[\s(-]*7\d{2}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}(?!\d)"), None),
         ("почта", "[почта скрыта]", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), None),
@@ -81,7 +85,8 @@ class PersonalDataFilter(PromptFilter):
         text = request.text
         for label, mask, pattern, valid in self.RULES:
             def hide(match, label=label, mask=mask, valid=valid):
-                if valid and not valid(re.sub(r"\D", "", match.group())):
+                before = match.string[max(0, match.start() - 20):match.start()]
+                if valid and not valid(re.sub(r"\D", "", match.group()), before):
                     return match.group()
                 request.found[label] += 1
                 return mask
