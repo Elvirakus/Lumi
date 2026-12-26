@@ -2,6 +2,7 @@ import pytest
 
 from core import AccessDenied
 from filters import EmptyFilter, LengthFilter, PersonalDataFilter, PromptRequest, build_chain, iin_ok, luhn_ok
+from proxies import PERSONAL_DATA_NOTE
 
 IIN = "950115400009"
 CARD = "4111 1111 1111 1111"
@@ -75,7 +76,7 @@ def test_model_never_sees_personal_data(system, user):
     real_ask = gateway.ask
     gateway.ask = lambda prompt, user=None: sent.append(prompt) or real_ask(prompt, user=user)
     result = system.access(gateway, user).ask(f"Заявление: ИИН {IIN}, телефон +7 701 123 45 67")
-    assert sent == ["Заявление: ИИН [ИИН скрыт], телефон [телефон скрыт]"]
+        assert sent == ["Заявление: ИИН [ИИН скрыт], телефон [телефон скрыт]" + PERSONAL_DATA_NOTE]
     assert result.hidden == 2
     assert any(step.pattern == "Chain" and "ИИН ×1" in step.text for step in result.trace)
 
