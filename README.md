@@ -73,3 +73,6 @@ python -m pytest --cov=.
 ```
 
 Нейросети в тестах заменены имитациями. GitHub Actions запускает проверку кода и все тесты при каждом изменении.
+
+## Материалы защиты
+Отчёт, презентация и видео защиты — в папке [Report_and_Presentation_and_links](Report_and_Presentation_and_links).
